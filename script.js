@@ -1,4 +1,4 @@
-// Tab switching
+// ============= Tab Switching =============
 document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         const tabName = btn.dataset.tab;
@@ -12,16 +12,11 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
             content.classList.remove('active');
         });
         document.getElementById(tabName).classList.add('active');
-        
-        // If switching to comparison tab and we have data, show it
-        if (tabName === 'comparison' && lastCalculationData) {
-            showComparisonGraphs(lastCalculationData);
-        }
     });
 });
 
-// Check periods warning
-document.getElementById('periods').addEventListener('input', (e) => {
+// ============= Period Warning =============
+document.getElementById('period').addEventListener('input', (e) => {
     const warning = document.getElementById('periodsWarning');
     if (parseInt(e.target.value) > 100) {
         warning.style.display = 'block';
@@ -30,78 +25,13 @@ document.getElementById('periods').addEventListener('input', (e) => {
     }
 });
 
-// Main calculation handler
-document.getElementById('calculateBtn').addEventListener('click', () => {
-    const initialCapital = parseFloat(document.getElementById('initialCapital').value);
-    const periods = parseInt(document.getElementById('periods').value);
-    const baseRate = parseFloat(document.getElementById('baseRate').value);
-    const rateIncrement = parseFloat(document.getElementById('rateIncrement').value);
-    
-    const rates = generateTieredRates(baseRate, periods, rateIncrement);
-    
-    const iterativeResult = calculateIterative(initialCapital, periods, rates);
-    const recursiveResult = calculateRecursive(initialCapital, periods, rates);
-    
-    // Store for comparison tab
-    lastCalculationData = {
-        iterativeResult,
-        recursiveResult,
-        initialCapital,
-        periods,
-        rates
-    };
-    
-    displayResults(iterativeResult, recursiveResult, initialCapital, periods, rates);
-});
-
-function displayResults(iterativeResult, recursiveResult, initialCapital, periods, rates) {
-    // Hide placeholder, show results
-    document.getElementById('resultsContainer').style.display = 'none';
-    document.getElementById('detailedResults').style.display = 'block';
-    
-    // Summary stats
-    document.getElementById('resultPeriods').textContent = periods;
-    document.getElementById('displayInitialCapital').textContent = 'Rp' + initialCapital.toLocaleString();
-    document.getElementById('displayFinalValue').textContent = 'Rp' + iterativeResult.finalValue.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-    });
-    
-    const totalReturn = ((iterativeResult.finalValue - initialCapital) / initialCapital * 100).toFixed(2);
-    document.getElementById('displayReturn').textContent = totalReturn + '%';
-    
-    // Performance comparison
-    document.getElementById('iterativeTime').textContent = 'Time: ' + iterativeResult.executionTime.toFixed(4) + ' ms';
-    document.getElementById('recursiveTime').textContent = 'Time: ' + recursiveResult.executionTime.toFixed(4) + ' ms';
-    
-    const fasterMethod = iterativeResult.executionTime < recursiveResult.executionTime ? 'Iterative' : 'Recursive';
-    const slowerTime = Math.max(iterativeResult.executionTime, recursiveResult.executionTime);
-    const fasterTime = Math.min(iterativeResult.executionTime, recursiveResult.executionTime);
-    const percentageDiff = ((slowerTime - fasterTime) / slowerTime * 100).toFixed(2);
-    const timeDiff = (slowerTime - fasterTime).toFixed(4);
-    
-    document.getElementById('iterativeBadge').style.display = fasterMethod === 'Iterative' ? 'inline' : 'none';
-    document.getElementById('recursiveBadge').style.display = fasterMethod === 'Recursive' ? 'inline' : 'none';
-    
-    document.getElementById('performanceDifference').textContent = fasterMethod + ' is ' + percentageDiff + '% faster';
-    document.getElementById('performanceDetail').textContent = '(' + timeDiff + ' ms difference)';
-    
-    // Growth chart description
-    const growthDesc = periods > 20 ? '(first 20 periods)' : 'over ' + periods + ' periods';
-    document.getElementById('growthDescription').textContent = 'Value progression ' + growthDesc;
-    
-    // Draw charts
-    drawExecutionTimeChart(iterativeResult, recursiveResult);
-    drawGrowthChart(initialCapital, periods, rates);
-}
-
-// Benchmark functionality
+// ============= Benchmark =============
 document.getElementById('runBenchmarkBtn').addEventListener('click', runBenchmark);
 
 async function runBenchmark() {
     const capital = parseFloat(document.getElementById('benchCapital').value);
     const baseRate = parseFloat(document.getElementById('benchRate').value);
-    const testSizes = [5, 10, 20, 50, 100, 200, 500, 1000];
+    const testSizes = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 4000 , 8000, 16000];
     
     document.getElementById('runBenchmarkBtn').disabled = true;
     document.getElementById('benchmarkProgress').style.display = 'block';
@@ -118,21 +48,41 @@ async function runBenchmark() {
         
         await new Promise(resolve => setTimeout(resolve, 100));
         
-        const rates = generateTieredRates(baseRate, periods, 0.5);
+        // Create rates array
+        let rates = [];
+        for (let j = 0; j < periods; j++) {
+            rates.push((baseRate + (0.5 * j)) / 100);
+        }
         
         try {
-            const iterResult = calculateIterative(capital, periods, rates);
-            const recResult = calculateRecursive(capital, periods, rates);
+            // Iterative
+            const iterStart = performance.now();
+            const iterValue = investmentIterative(capital, rates);
+            const iterEnd = performance.now();
+            const iterTime = (iterEnd - iterStart) * 1000000; // Konversi ke nanosecond
+            
+            // Recursive
+            const recStart = performance.now();
+            const recValue = investmentRecursive(capital, rates);
+            const recEnd = performance.now();
+            const recTime = (recEnd - recStart) * 1000000; // Konversi ke nanosecond
             
             results.push({
                 periods,
-                iterativeTime: iterResult.executionTime,
-                recursiveTime: recResult.executionTime,
-                iterativeValue: iterResult.finalValue,
-                recursiveValue: recResult.finalValue
+                iterativeTime: iterTime,
+                recursiveTime: recTime,
+                iterativeValue: iterValue,
+                recursiveValue: recValue
             });
         } catch (error) {
             console.error('Error at period ' + periods, error);
+            results.push({
+                periods,
+                iterativeTime: 0,
+                recursiveTime: 0,
+                iterativeValue: 0,
+                recursiveValue: 0
+            });
         }
     }
     
@@ -149,8 +99,8 @@ function displayBenchmarkResults(results) {
     const avgIter = results.reduce((sum, r) => sum + r.iterativeTime, 0) / results.length;
     const avgRec = results.reduce((sum, r) => sum + r.recursiveTime, 0) / results.length;
     
-    document.getElementById('avgIterativeTime').textContent = avgIter.toFixed(4) + ' ms';
-    document.getElementById('avgRecursiveTime').textContent = avgRec.toFixed(4) + ' ms';
+    document.getElementById('avgIterativeTime').textContent = avgIter.toFixed(2) + ' ns';
+    document.getElementById('avgRecursiveTime').textContent = avgRec.toFixed(2) + ' ns';
     
     const ratio = (avgRec / avgIter).toFixed(2);
     document.getElementById('performanceRatio').textContent = ratio + 'x';
@@ -169,35 +119,38 @@ function displayBenchmarkResults(results) {
         
         row.innerHTML = ` 
             <td>${result.periods}</td>
-            <td>${result.iterativeTime.toFixed(4)}</td>
-            <td>${result.recursiveTime.toFixed(4)}</td>
-            <td>${Math.abs(result.recursiveTime - result.iterativeTime).toFixed(4)}</td>
+            <td>${result.iterativeTime.toFixed(2)}</td>
+            <td>${result.recursiveTime.toFixed(2)}</td>
+            <td>${Math.abs(result.recursiveTime - result.iterativeTime).toFixed(2)}</td>
             <td><span class="badge ${faster === 'Iterative' ? 'badge-success' : ''}">${faster}</span></td>
         `;
     });
 }
 
 function drawBenchmarkChart(results) {
-    const ctx = document.getElementById('benchmarkChart').getContext('2d');
+    const chartElement = document.getElementById('benchmarkChart');
+    if (!chartElement) return; // Jika elemen tidak ada, keluar
     
-    if (benchmarkChart) {
-        benchmarkChart.destroy();
+    const ctx = chartElement.getContext('2d');
+    
+    if (window.benchmarkChart && typeof window.benchmarkChart.destroy === 'function') {
+        window.benchmarkChart.destroy();
     }
     
-    benchmarkChart = new Chart(ctx, {
+    window.benchmarkChart = new Chart(ctx, {
         type: 'line',
         data: {
             labels: results.map(r => r.periods),
             datasets: [{
                 label: 'Iterative',
-                data: results.map(r => parseFloat(r.iterativeTime.toFixed(4))),
+                data: results.map(r => parseFloat(r.iterativeTime.toFixed(2))),
                 borderColor: '#3B82F6',
                 backgroundColor: 'rgba(59, 130, 246, 0.1)',
                 borderWidth: 2,
                 tension: 0.4
             }, {
                 label: 'Recursive',
-                data: results.map(r => parseFloat(r.recursiveTime.toFixed(4))),
+                data: results.map(r => parseFloat(r.recursiveTime.toFixed(2))),
                 borderColor: '#8B5CF6',
                 backgroundColor: 'rgba(139, 92, 246, 0.1)',
                 borderWidth: 2,
@@ -222,7 +175,7 @@ function drawBenchmarkChart(results) {
                 y: {
                     title: {
                         display: true,
-                        text: 'Execution Time (ms)'
+                        text: 'Execution Time (ns)'
                     }
                 }
             }
@@ -230,41 +183,204 @@ function drawBenchmarkChart(results) {
     });
 }
 
-// Comparison graphs
-function showComparisonGraphs(data) {
-    const { iterativeResult, recursiveResult, periods } = data;
+// ============= Chart Functions =============
+function drawExecutionTimeChart(iterTime, recTime) {
+    const chartElement = document.getElementById('executionTimeChart');
+    if (!chartElement) return; // Jika elemen tidak ada, keluar
     
+    const ctx = chartElement.getContext('2d');
+    
+    // Destroy chart yang lama jika ada
+    if (window.executionChart && typeof window.executionChart.destroy === 'function') {
+        window.executionChart.destroy();
+    }
+    
+    window.executionChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Iterative', 'Recursive'],
+            datasets: [{
+                label: 'Execution Time (ms)',
+                data: [iterTime, recTime],
+                backgroundColor: ['#3B82F6', '#8B5CF6']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function drawGrowthChart(initial, periods, rates) {
+    const chartElement = document.getElementById('growthChart');
+    if (!chartElement) return; // Jika elemen tidak ada, keluar
+    
+    const ctx = chartElement.getContext('2d');
+    
+    // Destroy chart yang lama jika ada
+    if (window.growthChart && typeof window.growthChart.destroy === 'function') {
+        window.growthChart.destroy();
+    }
+    
+    // Calculate growth over periods
+    let values = [initial];
+    let amount = initial;
+    const maxDisplay = Math.min(periods, 20);
+    
+    for (let i = 0; i < maxDisplay; i++) {
+        amount += amount * rates[i];
+        values.push(amount);
+    }
+    
+    const labels = [];
+    for (let i = 0; i <= maxDisplay; i++) {
+        labels.push('Tahun ' + i);
+    }
+    
+    window.growthChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Investment Value (Rp)',
+                data: values,
+                borderColor: '#10B981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function drawComparisonBarChart(iterTime, recTime) {
+    const chartElement = document.getElementById('comparisonBarChart');
+    if (!chartElement) return; // Jika elemen tidak ada, keluar
+    
+    const ctx = chartElement.getContext('2d');
+    
+    if (window.comparisonBarChart && typeof window.comparisonBarChart.destroy === 'function') {
+        window.comparisonBarChart.destroy();
+    }
+    
+    window.comparisonBarChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Iterative', 'Recursive'],
+            datasets: [{
+                label: 'Execution Time (ms)',
+                data: [iterTime, recTime],
+                backgroundColor: ['#3B82F6', '#8B5CF6']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+}
+
+function drawEfficiencyChart(iterTime, recTime) {
+    const chartElement = document.getElementById('efficiencyChart');
+    if (!chartElement) return; // Jika elemen tidak ada, keluar
+    
+    const ctx = chartElement.getContext('2d');
+    
+    if (window.efficiencyChart && typeof window.efficiencyChart.destroy === 'function') {
+        window.efficiencyChart.destroy();
+    }
+    
+    const maxTime = Math.max(iterTime, recTime);
+    const iterEfficiency = (100 - (iterTime / maxTime * 100));
+    const recEfficiency = (100 - (recTime / maxTime * 100));
+    
+    window.efficiencyChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Iterative', 'Recursive'],
+            datasets: [{
+                data: [iterEfficiency, recEfficiency],
+                backgroundColor: ['#3B82F6', '#8B5CF6']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true
+                }
+            }
+        }
+    });
+}
+
+// ============= Comparison Display Function =============
+function displayComparison(iterativeTime, recursiveTime, period) {
+    // Tampilkan perbandingan placeholder dan content
     document.getElementById('comparisonPlaceholder').style.display = 'none';
     document.getElementById('comparisonContent').style.display = 'block';
     
-    // Key metrics
-    document.getElementById('compPeriods').textContent = periods;
+    // Set periode
+    document.getElementById('compPeriods').textContent = period;
     
-    const fasterMethod = iterativeResult.executionTime < recursiveResult.executionTime ? 'Iterative' : 'Recursive';
-    const slowerTime = Math.max(iterativeResult.executionTime, recursiveResult.executionTime);
-    const fasterTime = Math.min(iterativeResult.executionTime, recursiveResult.executionTime);
-    const percentageDiff = ((slowerTime - fasterTime) / slowerTime * 100).toFixed(1);
-    const timeDiff = (slowerTime - fasterTime).toFixed(4);
+    // Tentukan metode yang lebih cepat
+    const fasterMethod = parseFloat(iterativeTime) < parseFloat(recursiveTime) ? 'Iteratif' : 'Rekursif';
+    const maxTime = Math.max(parseFloat(iterativeTime), parseFloat(recursiveTime));
+    const minTime = Math.min(parseFloat(iterativeTime), parseFloat(recursiveTime));
+    const percentDiff = ((maxTime - minTime) / maxTime * 100).toFixed(2);
+    const timeDiff = (maxTime - minTime).toFixed(2);
     
+    // Set metrik utama
     document.getElementById('compFasterMethod').textContent = fasterMethod;
-    document.getElementById('compFasterPercent').textContent = percentageDiff + '% faster';
-    document.getElementById('compTimeDiff').textContent = timeDiff + ' ms';
+    document.getElementById('compFasterPercent').textContent = percentDiff + '% lebih cepat';
+    document.getElementById('compTimeDiff').textContent = timeDiff + ' ns';
     
-    // Winner summary
-    document.getElementById('winnerTitle').textContent = 'Performance Winner: ' + fasterMethod;
+    // Set winner info
+    document.getElementById('winnerTitle').textContent = 'Pemenang: ' + fasterMethod;
     document.getElementById('winnerDescription').textContent = 
-        `The ${fasterMethod.toLowerCase()} method executed ${percentageDiff}% faster (${timeDiff} ms faster) for this ${periods}-period calculation.` ;
+        `Metode ${fasterMethod.toLowerCase()} menjalankan perhitungan ${percentDiff}% lebih cepat (${timeDiff} ns) untuk ${period} periode.`;
     
-    const badges = fasterMethod === 'Iterative' 
-        ? ['O(1) Space', 'No Stack Overflow', 'Better Scalability']
-        : ['More Elegant', 'Concise Code'];
+    const badges = fasterMethod === 'Iteratif' 
+        ? ['O(1) Space', 'Tidak Ada Stack Overflow', 'Lebih Scalable']
+        : ['Kode Lebih Elegan', 'Lebih Ringkas'];
     
     document.getElementById('winnerBadges').innerHTML = badges.map(b => 
-        `<span class="winner-badge">${b}</span>`
+        `<span class="winner-badge" style="display:inline-block;margin:5px;padding:8px 12px;background:#E0E7FF;border-radius:6px;font-size:12px;">${b}</span>`
     ).join('');
     
     // Draw comparison charts
-    drawComparisonBarChart(iterativeResult, recursiveResult);
-    drawEfficiencyChart(iterativeResult, recursiveResult);
-    drawRadarChart(periods);
+    drawComparisonBarChart(parseFloat(iterativeTime), parseFloat(recursiveTime));
+    drawEfficiencyChart(parseFloat(iterativeTime), parseFloat(recursiveTime));
 }

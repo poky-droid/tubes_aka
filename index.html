@@ -50,13 +50,13 @@
                     </div>
                     <div class="card-body">
                         <div class="form-group">
-                            <label for="initialCapital">Modal Awal</label>
-                            <input type="number" id="initialCapital" value="10000" min="0" step="1000">
+                            <label for="initial">Modal Awal</label>
+                            <input type="number" id="initial" value="10000" min="0" step="1000">
                         </div>
 
                         <div class="form-group">
-                            <label for="periods">Jumlah Periode (Tahun)</label>
-                            <input type="number" id="periods" value="10" min="1" max="1000">
+                            <label for="period">Jumlah Periode (Tahun)</label>
+                            <input type="number" id="period" value="10" min="1" max="1000">
                             <div id="periodsWarning" class="alert alert-warning" style="display: none;">
                                 Jumlah periode yang besar dapat menyebabkan stack overflow pada algoritma rekursif
                             </div>
@@ -68,11 +68,11 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="rateIncrement">Penambahan Suku Bunga per Periode (%)</label>
-                            <input type="number" id="rateIncrement" value="0.5" min="0" step="0.1">
+                            <label for="incrementRate">Penambahan Suku Bunga per Periode (%)</label>
+                            <input type="number" id="incrementRate" value="0.5" min="0" step="0.1">
                         </div>
 
-                        <button id="calculateBtn" class="btn btn-primary">
+                        <button id="calculateBtn" class="btn btn-primary" onclick="calculate()">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polygon points="5 3 19 12 5 21 5 3"></polygon>
                             </svg>
@@ -85,6 +85,10 @@
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
                     <p>Klik "Hitung Kedua Metode" untuk melihat hasil dan perbandingan kinerja</p>
+                    <div style="margin-top: 20px;">
+                        <div id="resultIterative" style="margin-top:15px;font-weight:bold;color:#3B82F6;white-space:pre-line;padding:10px;background:#E0E7FF;border-radius:8px;"></div>
+                        <div id="resultRecursive" style="margin-top:10px;font-weight:bold;color:#8B5CF6;white-space:pre-line;padding:10px;background:#EDE9FE;border-radius:8px;"></div>
+                    </div>
                 </div>
             </div>
             <div id="detailedResults" style="display: none;">
@@ -175,8 +179,7 @@
                     </div>
 
                     <div class="alert alert-info">
-                        Ukuran uji: 5, 10, 20, 50, 100, 200, 500, 1000 periode. 
-                        Nilai besar (≥1000) dapat menyebabkan stack overflow pada implementasi rekursif.
+                        Ukuran uji: 5, 10, 20, 50, 100, 200, 500, 1000 , 2000 , 4000 , 8000 , 16000 periode. 
                     </div>
 
                     <button id="runBenchmarkBtn" class="btn btn-primary">
@@ -339,5 +342,6 @@
         </div>
     </div>
     <script src="script.js"></script>
+    <script src="proses.js"></script>
 </body>
 </html>
