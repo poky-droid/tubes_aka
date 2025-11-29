@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisis Algoritma Investasi - Iteratif vs Rekursif</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1>Analisis Perhitungan Nilai Investasi</h1>
+            </div>
+            <p class="header-description">
+                Analisis dan perbandingan algoritma iteratif dan rekursif dalam menghitung nilai investasi dengan suku bunga bertingkat.
+            </p>
+        </header>
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="calculator">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="12" y1="8" x2="12" y2="16"></line>
+                    <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+                <span>Kalkulator</span>
+            </button>
+            <button class="tab-btn" data-tab="performance">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+                <span>Kinerja</span>
+            </button>
+            <button class="tab-btn" data-tab="comparison">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+                <span>Perbandingan</span>
+            </button>
+        </div>
+        <div id="calculator" class="tab-content active">
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Parameter Investasi</h2>
+                        <p class="card-description">Masukkan modal awal, periode investasi, dan konfigurasi suku bunga</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label for="initialCapital">Modal Awal</label>
+                            <input type="number" id="initialCapital" value="10000" min="0" step="1000">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="periods">Jumlah Periode (Tahun)</label>
+                            <input type="number" id="periods" value="10" min="1" max="1000">
+                            <div id="periodsWarning" class="alert alert-warning" style="display: none;">
+                                Jumlah periode yang besar dapat menyebabkan stack overflow pada algoritma rekursif
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="baseRate">Suku Bunga Dasar (%)</label>
+                            <input type="number" id="baseRate" value="5" min="0" step="0.1">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="rateIncrement">Penambahan Suku Bunga per Periode (%)</label>
+                            <input type="number" id="rateIncrement" value="0.5" min="0" step="0.1">
+                        </div>
+
+                        <button id="calculateBtn" class="btn btn-primary">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                            </svg>
+                            Hitung Kedua Metode
+                        </button>
+                    </div>
+                </div>
+                <div id="resultsContainer" class="results-placeholder">
+                    <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <p>Klik "Hitung Kedua Metode" untuk melihat hasil dan perbandingan kinerja</p>
+                </div>
+            </div>
+            <div id="detailedResults" style="display: none;">
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2>Hasil Perhitungan</h2>
+                        <p class="card-description">Nilai investasi akhir setelah <span id="resultPeriods"></span> periode</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="stats-grid">
+                            <div class="stat-card stat-blue">
+                                <div class="stat-label">Modal Awal</div>
+                                <div class="stat-value" id="displayInitialCapital"></div>
+                            </div>
+                            <div class="stat-card stat-green">
+                                <div class="stat-label">Nilai Akhir</div>
+                                <div class="stat-value" id="displayFinalValue"></div>
+                            </div>
+                            <div class="stat-card stat-purple">
+                                <div class="stat-label">Total Keuntungan</div>
+                                <div class="stat-value" id="displayReturn"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2>Perbandingan Kinerja</h2>
+                        <p class="card-description">Analisis waktu eksekusi (semakin rendah semakin baik)</p>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="executionTimeChart" height="100"></canvas>
+                        
+                        <div class="method-details mt-4">
+                            <div class="method-card method-blue">
+                                <div class="method-header">
+                                    <span>Metode Iteratif</span>
+                                    <span class="badge badge-success" id="iterativeBadge" style="display: none;">Lebih Cepat</span>
+                                </div>
+                                <div class="method-time" id="iterativeTime"></div>
+                                <div class="method-complexity"></div>
+                            </div>
+
+                            <div class="method-card method-purple">
+                                <div class="method-header">
+                                    <span>Metode Rekursif</span>
+                                    <span class="badge badge-success" id="recursiveBadge" style="display: none;">Lebih Cepat</span>
+                                </div>
+                                <div class="method-time" id="recursiveTime"></div>
+                                <div class="method-complexity"></div>
+                            </div>
+                        </div>
+
+                        <div class="performance-summary">
+                            <div class="summary-label">Perbedaan Kinerja</div>
+                            <div class="summary-value" id="performanceDifference"></div>
+                            <div class="summary-detail" id="performanceDetail"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2>Pertumbuhan Investasi Seiring Waktu</h2>
+                        <p class="card-description" id="growthDescription"></p>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="growthChart" height="80"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="performance" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Benchmark Kinerja</h2>
+                    <p class="card-description">Uji kedua algoritma dengan berbagai ukuran input</p>
+                </div>
+                <div class="card-body">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label for="benchCapital">Modal Awal</label>
+                            <input type="number" id="benchCapital" value="10000" min="0" step="1000">
+                        </div>
+                        <div class="form-group">
+                            <label for="benchRate">Suku Bunga Dasar (%)</label>
+                            <input type="number" id="benchRate" value="5" min="0" step="0.1">
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        Ukuran uji: 5, 10, 20, 50, 100, 200, 500, 1000 periode. 
+                        Nilai besar (≥1000) dapat menyebabkan stack overflow pada implementasi rekursif.
+                    </div>
+
+                    <button id="runBenchmarkBtn" class="btn btn-primary">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        Jalankan Uji Kinerja
+                    </button>
+
+                    <div id="benchmarkProgress" style="display: none;" class="mt-3">
+                        <div class="progress">
+                            <div id="progressBar" class="progress-bar"></div>
+                        </div>
+                        <p class="progress-text">Sedang Menguji... <span id="progressPercent">0</span>%</p>
+                    </div>
+                </div>
+            </div>
+            <div id="benchmarkResults" style="display: none;">
+                <div class="stats-grid mt-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Rata-Rata Waktu Iteratif</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-large" id="avgIterativeTime"></div>
+                            <div class="stat-small">Ruang O(1)</div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Rata-Rata Waktu Rekursif</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-large" id="avgRecursiveTime"></div>
+                            <div class="stat-small">Ruang O(n)</div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Perbandingan Kinerja</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="stat-large" id="performanceRatio"></div>
+                            <div class="stat-small" id="ratioDescription"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2>Waktu Eksekusi vs Ukuran Input</h2>
+                        <p class="card-description">Perbandingan kinerja algoritma</p>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="benchmarkChart" height="80"></canvas>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h2>Hasil Terperinci</h2>
+                        <p class="card-description">Metrik kinerja untuk setiap kasus uji</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table id="resultsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Periode</th>
+                                        <th>Iteratif (ms)</th>
+                                        <th>Rekursif (ms)</th>
+                                        <th>Perbedaan</th>
+                                        <th>Pemenang</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="resultsTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="comparison" class="tab-content">
+            <div id="comparisonPlaceholder" class="results-placeholder">
+                <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+                <p>Jalankan perhitungan terlebih dahulu untuk melihat grafik perbandingan terperinci</p>
+            </div>
+
+            <div id="comparisonContent" style="display: none;">
+                <div class="card comparison-header">
+                    <div class="card-header">
+                        <h2>Analisis Perbandingan Algoritma</h2>
+                        <p class="card-description">Perbandingan kinerja untuk <span id="compPeriods"></span> periode</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-label">Metode Lebih Cepat</div>
+                                <div class="stat-value" id="compFasterMethod"></div>
+                                <div class="stat-small" id="compFasterPercent"></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Perbedaan Waktu</div>
+                                <div class="stat-value" id="compTimeDiff"></div>
+                                <div class="stat-small">Perbedaan absolut</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">Keunggulan Memori</div>
+                                <div class="stat-value">Iteratif</div>
+                                <div class="stat-small">Ruang O(1) vs O(n)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2 mt-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Perbandingan Waktu Eksekusi</h3>
+                            <p class="card-description">Pengukuran langsung kinerja</p>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="comparisonBarChart" height="120"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Skor Efisiensi</h3>
+                            <p class="card-description">Penilaian kinerja keseluruhan (0-100)</p>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="efficiencyChart" height="120"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="card winner-card mt-4">
+                    <div class="card-body">
+                        <div class="winner-content">
+                            <div class="winner-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                                </svg>
+                            </div>
+                            <div class="winner-text">
+                                <h3 id="winnerTitle"></h3>
+                                <p id="winnerDescription"></p>
+                                <div class="winner-badges" id="winnerBadges"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
